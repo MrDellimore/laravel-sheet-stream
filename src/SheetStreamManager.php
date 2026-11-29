@@ -97,8 +97,10 @@ class SheetStreamManager
 
     /**
      * How many rows importing this file would hand to the import class, per sheet the
-     * import processes, keyed by sheet name in workbook order: the heading row is left
-     * out under WithHeadingRow, and so are the rows SkipsEmptyRows drops.
+     * import processes, keyed by sheet name: the heading row is left out under
+     * WithHeadingRow, and so are the rows SkipsEmptyRows drops. The entries are in the
+     * order the import processes the sheets, which for a WithMultipleSheets import is the
+     * order of its sheets() array, not the order of the tabs.
      *
      * @return array<string, int>
      */

@@ -123,8 +123,8 @@ class StagingProducerJob implements ShouldQueue
         $reader->open($localPath);
 
         try {
-            foreach ($reader->sheets() as $sheetIndex => $sheetReader) {
-                $this->processSheet($store, $importId, $sheetIndex, $sheetReader->name(), $sheetReader, $bus, $sheets);
+            foreach (SheetResolver::inImportOrder($this->import, $reader, $sheets) as $sheetIndex => [$sheetReader, $subImport]) {
+                $this->processSheet($store, $importId, $sheetIndex, $subImport, $sheetReader, $bus);
             }
         } finally {
             $reader->close();
@@ -133,14 +133,14 @@ class StagingProducerJob implements ShouldQueue
 
     private function stageConvertedSheets(StagingStore $store, string $importId, ConversionResult $conversion, ?EventBus $bus, ?array $sheets): void
     {
-        foreach ($conversion->csvPaths as $sheetIndex => $csvPath) {
-            $sheetName = $conversion->sheetNames[$sheetIndex] ?? "Sheet {$sheetIndex}";
+        $sheetNames = [];
 
-            $subImport = SheetResolver::resolve($this->import, $sheetIndex, $sheetName, $sheets);
+        foreach (array_keys($conversion->csvPaths) as $sheetIndex) {
+            $sheetNames[] = $conversion->sheetNames[$sheetIndex] ?? "Sheet {$sheetIndex}";
+        }
 
-            if ($subImport === null) {
-                continue;
-            }
+        foreach (SheetResolver::namesInImportOrder($this->import, $sheetNames, $sheets) as $sheetIndex => [$sheetName, $subImport]) {
+            $csvPath = $conversion->csvPaths[$sheetIndex];
 
             $sheetBus = EventBus::forSheet($bus, $this->import, $subImport);
             $sheetBus?->dispatch(new BeforeSheet($subImport, $sheetIndex, $sheetName));
@@ -174,14 +174,9 @@ class StagingProducerJob implements ShouldQueue
         }
     }
 
-    private function processSheet(StagingStore $store, string $importId, int $sheetIndex, string $sheetName, SheetReader $sheetReader, ?EventBus $bus, ?array $sheets): void
+    private function processSheet(StagingStore $store, string $importId, int $sheetIndex, object $subImport, SheetReader $sheetReader, ?EventBus $bus): void
     {
-        $subImport = SheetResolver::resolve($this->import, $sheetIndex, $sheetName, $sheets);
-
-        if ($subImport === null) {
-            return;
-        }
-
+        $sheetName = $sheetReader->name();
         $sheetBus = EventBus::forSheet($bus, $this->import, $subImport);
         $sheetBus?->dispatch(new BeforeSheet($subImport, $sheetIndex, $sheetName));
 

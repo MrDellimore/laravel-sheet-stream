@@ -119,6 +119,10 @@ Without `WithChunkReading`, `collection()` / `array()` are called once with the 
 
 As in Laravel Excel, a `ToModel` import with `WithBatchInserts` writes one `INSERT` per model class per batch. Model events, observers and auditing do not fire for those rows. Drop the concern from an import whose models rely on them.
 
+### Sheet order on multi-sheet imports
+
+Sheets are processed in the order of your `sheets()` array, as in Laravel Excel, whatever order the workbook's tabs are in. (Before 1.4.0 they were processed in tab order.) One difference remains: a sheet mapped by both its index and its name is processed once, by the index entry, where Laravel Excel would process it twice.
+
 ### Events on multi-sheet imports
 
 A sub-import's own `BeforeSheet`, `AfterSheet` and `AfterChunk` listeners fire for its sheet, and a parent's listener for the same event does not fire for a sheet that registers one — the same as Laravel Excel. Unlike Laravel Excel, a sheet that registers no listener for an event falls back to the parent's. `BeforeImport`, `AfterImport` and `ImportFailed` go to the top-level import only.

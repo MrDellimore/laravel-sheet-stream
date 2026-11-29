@@ -97,25 +97,20 @@ class QueuedImportJob implements ShouldQueue
             $reader->open($localPath);
 
             try {
-                $sheetMap = $this->import->sheets();
-
-                foreach ($reader->sheets() as $index => $sheetReader) {
-                    $subImport = SheetResolver::resolve($this->import, $index, $sheetReader->name(), $sheetMap);
-
-                    if ($subImport !== null) {
-                        QueuedSheetImportJob::dispatch(
-                            parentImport: $this->import,
-                            sheetImport: $subImport,
-                            sheetIndex: $index,
-                            filePath: $this->filePath,
-                            disk: $this->disk,
-                            readerOptions: $this->readerOptions,
-                            batchSize: $this->batchSize,
-                            headingFormatter: $this->headingFormatter,
-                            collectionRows: $this->collectionRows,
-                            blankCellsAsNull: $this->resolvedBlankCellsAsNull(),
-                        );
-                    }
+                // Dispatched in sheets() order. Each job finds its sheet by workbook index.
+                foreach (SheetResolver::inImportOrder($this->import, $reader) as $index => [, $subImport]) {
+                    QueuedSheetImportJob::dispatch(
+                        parentImport: $this->import,
+                        sheetImport: $subImport,
+                        sheetIndex: $index,
+                        filePath: $this->filePath,
+                        disk: $this->disk,
+                        readerOptions: $this->readerOptions,
+                        batchSize: $this->batchSize,
+                        headingFormatter: $this->headingFormatter,
+                        collectionRows: $this->collectionRows,
+                        blankCellsAsNull: $this->resolvedBlankCellsAsNull(),
+                    );
                 }
             } finally {
                 $reader->close();

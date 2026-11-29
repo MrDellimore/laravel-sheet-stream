@@ -344,6 +344,8 @@ class WorkbookImport implements WithMultipleSheets, ShouldQueue, UsesStagingTabl
 
 Sheets not listed in the `sheets()` array are skipped entirely (no rows staged, no consumer jobs dispatched).
 
+Sheets are staged, and their chunk jobs dispatched, in the order of the `sheets()` array rather than the order of the workbook's tabs. A single worker therefore processes the first mapped sheet's chunks first; several workers run chunk jobs concurrently, so do not rely on one sheet finishing before another starts there.
+
 The producer calls `sheets()` once per import, so a sheet's events and all of its consumer jobs are given the same sub-import object.
 
 ---
