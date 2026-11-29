@@ -60,7 +60,8 @@ final readonly class FileInspector
 
     /**
      * The number of rows an import of this file would hand to the import class, per
-     * processed sheet, keyed by sheet name in workbook order.
+     * processed sheet, keyed by sheet name in the order the import processes them: the
+     * order of its sheets() array for a WithMultipleSheets import.
      *
      * @param  array<string, mixed>  $readerOptions
      * @return array<string, int>
@@ -74,21 +75,12 @@ final readonly class FileInspector
             $sheets = $import instanceof WithMultipleSheets ? $import->sheets() : null;
             $counts = [];
 
-            foreach ($reader->sheets() as $sheetIndex => $sheetReader) {
-                $sheetImport = SheetResolver::resolve($import, $sheetIndex, $sheetReader->name(), $sheets);
-
-                if ($sheetImport !== null) {
-                    $counts[$sheetReader->name()] = $this->countSheetRows(
-                        $sheetReader,
-                        $sheetImport instanceof WithHeadingRow,
-                        $sheetImport instanceof SkipsEmptyRows,
-                    );
-                }
-
-                if ($sheets === null) {
-                    // Without WithMultipleSheets only the first sheet is ever imported.
-                    break;
-                }
+            foreach (SheetResolver::inImportOrder($import, $reader, $sheets) as [$sheetReader, $sheetImport]) {
+                $counts[$sheetReader->name()] = $this->countSheetRows(
+                    $sheetReader,
+                    $sheetImport instanceof WithHeadingRow,
+                    $sheetImport instanceof SkipsEmptyRows,
+                );
             }
 
             return $counts;

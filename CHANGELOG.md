@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Behaviour changes
+
+- **A `WithMultipleSheets` import processes its sheets in the order of its `sheets()` array**, as Laravel Excel does, not in the order of the workbook's tabs. An import whose first mapped sheet creates records that a later one depends on now works whichever way round the tabs are. Nothing changes when the tabs are already in mapping order, or for imports without `WithMultipleSheets` (first sheet only). In detail:
+  - `BeforeSheet` / chunks / `AfterSheet` run per sheet in `sheets()` order, between `BeforeImport` and `AfterImport`. The `$sheetIndex` on `BeforeSheet`, `AfterSheet` and `AfterChunk` is still the sheet's position in the workbook.
+  - `SheetStream::countRows()` returns its entries in `sheets()` order. `SheetStream::headers()` still lists every sheet in workbook order.
+  - Queued imports follow the same order. `WithParallelSheets` dispatches its per-sheet jobs, and the staging pipeline stages sheets and dispatches their chunk jobs, in `sheets()` order; jobs that run concurrently on several workers are still not ordered against each other.
+  - A sheet whose index and name are both keys is processed once, by the index entry (as before), at the index entry's position. An integer key is a sheet index; only when the workbook has no sheet at that index is it tried as a sheet name (PHP turns a numeric name such as `'2024'` into an integer key). Before, such a key could match one sheet by index and another by name.
+  - Mapped sheets the workbook lacks and tabs the mapping leaves out are still skipped.
+- Reading out of tab order is free for `.xlsx` on every reader. An `.ods` workbook is a single XML stream, so each sheet processed before an earlier tab makes OpenSpout read past the tabs in front of it and start the stream again: about 40% of the time it takes to import the tabs skipped. `.ods` files whose tabs are in mapping order cost what they did.
+
+### Deprecated
+
+- `SheetResolver::resolve()`. It answers for one sheet at a time and cannot give the processing order; the package now uses `SheetResolver::inImportOrder()`.
+
 ---
 
 ## [1.3.0] — 2026-11-24

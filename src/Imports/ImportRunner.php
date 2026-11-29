@@ -65,17 +65,14 @@ class ImportRunner
         $bus ??= EventBus::for($import);
         $bus?->dispatch(new BeforeImport($import));
 
-        foreach ($reader->sheets() as $sheetIndex => $sheetReader) {
-            $subImport = SheetResolver::resolve($import, $sheetIndex, $sheetReader->name(), $cachedSheets);
-
-            if ($subImport !== null) {
-                $sheetName = $sheetReader->name();
-                // Sheet events go to the sub-import's own listeners where it has them.
-                $sheetBus = EventBus::forSheet($bus, $import, $subImport);
-                $sheetBus?->dispatch(new BeforeSheet($subImport, $sheetIndex, $sheetName));
-                $this->processSheet($subImport, $sheetReader, $sheetBus, $sheetIndex, $import);
-                $sheetBus?->dispatch(new AfterSheet($subImport, $sheetIndex, $sheetName));
-            }
+        // In sheets() order for a multi-sheet import; $sheetIndex is still the sheet's place in the workbook.
+        foreach (SheetResolver::inImportOrder($import, $reader, $cachedSheets) as $sheetIndex => [$sheetReader, $subImport]) {
+            $sheetName = $sheetReader->name();
+            // Sheet events go to the sub-import's own listeners where it has them.
+            $sheetBus = EventBus::forSheet($bus, $import, $subImport);
+            $sheetBus?->dispatch(new BeforeSheet($subImport, $sheetIndex, $sheetName));
+            $this->processSheet($subImport, $sheetReader, $sheetBus, $sheetIndex, $import);
+            $sheetBus?->dispatch(new AfterSheet($subImport, $sheetIndex, $sheetName));
         }
 
         $bus?->dispatch(new AfterImport($import));

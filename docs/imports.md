@@ -569,7 +569,25 @@ class WorkbookImport implements WithMultipleSheets
 }
 ```
 
-Each sub-import is a normal import class implementing its own concerns (`ToModel`, `WithHeadingRow`, etc.). Sheets not listed in the array are skipped.
+Each sub-import is a normal import class implementing its own concerns (`ToModel`, `WithHeadingRow`, etc.). Sheets not listed in the array are skipped, and so is an entry the workbook has no sheet for.
+
+**Sheets are processed in the order of the `sheets()` array, not the order of the workbook's tabs**, as in Laravel Excel. If one sheet creates records another depends on, list it first:
+
+```php
+public function sheets(): array
+{
+    return [
+        'Summary' => new LiensSheetImport,   // runs first, even when "Summary" is the second tab
+        'Claims' => new ClaimsSheetImport,
+    ];
+}
+```
+
+- Events follow that order: `BeforeSheet`, the sheet's chunks and `AfterSheet` for the first entry, then the next. The `$sheetIndex` they carry is the sheet's position in the workbook, not in the array.
+- An integer key is a zero-based sheet index and a string key is a sheet name; one array can mix them. A sheet is processed once: when both its index and its name are keys, the index entry's import handles it, in the index entry's place.
+- PHP turns a numeric string key such as `'2024'` into an integer. An integer key is tried as a sheet name only when the workbook has no sheet at that index.
+- Queued imports use the same order. With `WithParallelSheets` and in the [staging pipeline](staging-pipeline.md#multiple-sheets) the jobs are *dispatched* in that order; jobs that several workers run at once are not ordered against each other.
+- Out-of-order reading costs nothing for `.xlsx`. An `.ods` file is one XML stream, so reading a sheet ahead of an earlier tab means reading past the earlier tabs and starting the stream again afterwards (roughly 40% of those tabs' import time). Keep `.ods` tabs in mapping order to avoid it.
 
 Without `WithMultipleSheets`, only the first sheet is processed.
 
@@ -676,7 +694,7 @@ $headers = SheetStream::headers($path, formatted: true);
 
 ### SheetStream::countRows()
 
-Returns how many rows importing the file would hand to your import class, per sheet the import processes, keyed by sheet name in workbook order. Use it to prime a progress bar before the import runs:
+Returns how many rows importing the file would hand to your import class, per sheet the import processes, keyed by sheet name in the order the import processes them (the order of `sheets()` for a `WithMultipleSheets` import, so the entries line up with the import). Use it to prime a progress bar before the import runs:
 
 ```php
 $counts = SheetStream::countRows(new WorkbookImport, $path);   // ['Users' => 12500, 'Orders' => 0]

@@ -296,9 +296,9 @@ it('counts only the sheets a WithMultipleSheets import maps by name', function (
         $imported = $make();
         SheetStream::import($imported, $path);
 
-        // Keyed by sheet name in workbook order; "Missing" has no sheet so no entry.
-        expect($counts)->toBe(['People' => 4, 'Orders' => 2])
-            ->and(array_keys($counts))->toBe(['People', 'Orders'])
+        // Keyed by sheet name in the mapping's order; "Missing" has no sheet so no entry.
+        expect($counts)->toBe(['Orders' => 2, 'People' => 4])
+            ->and(array_keys($counts))->toBe(['Orders', 'People'])
             ->and($imported->sheets['People']->delivered)->toBe(4)
             ->and($imported->sheets['Orders']->delivered)->toBe(2)
             ->and($imported->sheets['Missing']->delivered)->toBe(0);
@@ -314,7 +314,7 @@ it('resolves a sheet by index before name, like an import', function (string $dr
         'Orders' => [['Order ID'], [1], [2]],
     ]);
 
-    // Index 1 and the name "Orders" are the same sheet; the index entry wins.
+    // Index 1 and the name "Orders" are the same sheet; the index entry wins, and counts in its place.
     $make = fn () => countingSheets([
         1 => countingImport(false, false),
         'Orders' => countingImport(true, false),
@@ -325,7 +325,7 @@ it('resolves a sheet by index before name, like an import', function (string $dr
         $imported = $make();
         SheetStream::import($imported, $path);
 
-        expect(SheetStream::countRows($make(), $path))->toBe(['People' => 1, 'Orders' => 3])
+        expect(SheetStream::countRows($make(), $path))->toBe(['Orders' => 3, 'People' => 1])
             ->and($imported->sheets[1]->delivered)->toBe(3)
             ->and($imported->sheets['Orders']->delivered)->toBe(0)
             ->and($imported->sheets['People']->delivered)->toBe(1);
