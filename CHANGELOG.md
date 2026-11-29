@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.4.0] — 2026-11-29
+
 ### Behaviour changes
 
 - **A `WithMultipleSheets` import processes its sheets in the order of its `sheets()` array**, as Laravel Excel does, not in the order of the workbook's tabs. An import whose first mapped sheet creates records that a later one depends on now works whichever way round the tabs are. Nothing changes when the tabs are already in mapping order, or for imports without `WithMultipleSheets` (first sheet only). In detail:
