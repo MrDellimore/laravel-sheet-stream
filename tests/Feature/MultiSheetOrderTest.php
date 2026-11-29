@@ -24,6 +24,7 @@ use MrDellimore\SheetStream\Jobs\StagingChunkProcessorJob;
 use MrDellimore\SheetStream\Jobs\StagingProducerJob;
 use MrDellimore\SheetStream\Staging\FileStagingStore;
 use MrDellimore\SheetStream\Staging\StagingStore;
+use MrDellimore\SheetStream\Support\CsvConverter;
 use MrDellimore\SheetStream\Support\SheetResolver;
 use MrDellimore\SheetStream\Tests\Fixtures\ReaderDrivers;
 use MrDellimore\SheetStream\Tests\Fixtures\SheetOrder\ChunkedOrderedImport;
@@ -32,6 +33,7 @@ use MrDellimore\SheetStream\Tests\Fixtures\SheetOrder\OrderedCollectionSheet;
 use MrDellimore\SheetStream\Tests\Fixtures\SheetOrder\OrderedImport;
 use MrDellimore\SheetStream\Tests\Fixtures\SheetOrder\OrderedModelSheet;
 use MrDellimore\SheetStream\Tests\Fixtures\SheetOrder\ParallelOrderedImport;
+use MrDellimore\SheetStream\Tests\Fixtures\SheetOrder\PreConvertedOrderedImport;
 use MrDellimore\SheetStream\Tests\Fixtures\SheetOrder\SheetOrderLog;
 use MrDellimore\SheetStream\Tests\Fixtures\SimpleArrayImport;
 use MrDellimore\SheetStream\Tests\Fixtures\StubModel;
@@ -457,6 +459,35 @@ it('stages sheets and dispatches their chunk jobs in mapping order', function (s
         'AfterChunk:0#1',
     ]);
 })->with(ReaderDrivers::ALL);
+
+it('stages a pre-converted workbook in mapping order', function () {
+    if (! CsvConverter::fromConfig()->isAvailable()) {
+        $this->markTestSkipped('No CSV converter binary (ssconvert or xlsx2csv) found on this system.');
+    }
+
+    Bus::fake([StagingChunkProcessorJob::class]);
+
+    new StagingProducerJob(import: new PreConvertedOrderedImport(reversedMapping()), filePath: orderWorkbook(), chunkSize: 2, insertBatchSize: 100)->handle();
+
+    expect(SheetOrderLog::$entries)->toBe([
+        'BeforeImport',
+        'BeforeSheet:2:Summary',
+        'AfterSheet:2:Summary',
+        'BeforeSheet:0:Claims',
+        'AfterSheet:0:Claims',
+        'AfterImport',
+    ]);
+
+    $jobs = Bus::dispatched(StagingChunkProcessorJob::class)->values();
+
+    expect($jobs->map(fn (StagingChunkProcessorJob $job): string => "{$job->sheetIndex}#{$job->chunkNumber}")->all())
+        ->toBe(['2#0', '0#0', '0#1']);
+
+    $jobs->each(fn (StagingChunkProcessorJob $job) => $job->handle());
+
+    // Each sheet's rows came from that sheet's own CSV.
+    expect(deliveries())->toBe(['summary:S1,S2', 'claims:C1', 'claims:C2', 'claims:C3']);
+});
 
 // ---------------------------------------------------------------------------------------------
 // The ordering itself, from sheet names alone (what the CSV pre-conversion path uses)
